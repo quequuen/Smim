@@ -43,7 +43,8 @@
           "locationAlwaysAndWhenInUsePermission": "지금 계신 자리에 남겨진 기록을 보여주기 위해 사용합니다.",
           "isAndroidBackgroundLocationEnabled": false
         }
-      ]
+      ],
+      "./plugins/withOptionalPortrait"
     ],
     "extra": {
       "eas": {
