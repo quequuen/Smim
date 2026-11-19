@@ -115,15 +115,20 @@ UPDATE active_session SET location = :point, updated_at = now() WHERE session_id
 
 | 인터페이스 | B · PostgreSQL | A · Redis |
 |---|---|---|
-| `upsert` | `INSERT ... ON CONFLICT` | `GEOADD` + `EXPIRE` |
-| `touch` | `UPDATE updated_at` | `EXPIRE` |
-| `findSessionsWithin` | `ST_DWithin` | `GEOSEARCH` |
-| `remove` | `DELETE` | `ZREM` |
-| `purgeStale` | `DELETE WHERE updated_at <` | 불필요 (TTL 자동) · no-op |
+| `upsert` | `INSERT ... ON CONFLICT` | Lua — author 가드 → `GEOADD` + `ZADD seen` + `HSET author` |
+| `touch` | `UPDATE updated_at` | `ZADD seen XX` — **XX** 가 없으면 죽은 세션이 되살아난다 |
+| `findSessionsWithin` | `ST_DWithin` | Lua — `GEOSEARCH` → `seen >= now - staleAfter` |
+| `remove` | `DELETE` | Lua — 세 키에서 함께 제거 |
+| `purgeStale` | `DELETE WHERE updated_at <` | **필요하다** — `seen` ZSET 스캔 후 세 키에서 제거 ([D8](decisions/D8-redis-presence-expiry.md)) |
+| `countAuthorsWithin` | `COUNT(DISTINCT author_key)` | GEOSEARCH → 시간 필터 → `HMGET author` → 중복 제거 |
 
 **전환 시 실제로 바뀌는 것**
 
-- 새 파일 `RedisPresenceStore.java` 1개
+- 새 파일 `RedisPresenceStore.java` 1개 + Lua 스크립트
+- 키 셋 — GEO `smim:presence` · ZSET `smim:presence:seen` · HASH `smim:presence:author`
+
+> **GEO 하나로는 안 된다.** 멤버별 TTL 이 없고, 임계값이 `stale-after`·`purge-after` 둘이며,
+> `countAuthorsWithin` 때문에 author 매핑을 따로 둬야 한다. 근거: [D8](decisions/D8-redis-presence-expiry.md)
 - 의존성 `spring-boot-starter-data-redis` 1줄
 - 설정 `smim.presence.store: redis` 1줄
 - `docker compose up -d redis`

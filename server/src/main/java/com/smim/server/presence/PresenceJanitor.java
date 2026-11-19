@@ -7,9 +7,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 만료 처리 ② — Redis TTL 을 대신한다. 근거: docs/tracks.md 2장
+ * 만료 처리 ② — 오래 갱신되지 않은 세션을 주기적으로 지운다. 근거: docs/tracks.md 2장
  *
- * Redis 구현은 TTL 이 있으므로 purgeStale 을 no-op 으로 두면 된다. 이 클래스는 그대로 둔다.
+ * **Redis 구현도 이것이 필요하다.** GEO 에는 멤버별 TTL 이 없고, 임계값이
+ * stale-after · purge-after 둘이라 TTL 하나로 대체되지 않는다. 근거: D8
  */
 @Component
 public class PresenceJanitor {
