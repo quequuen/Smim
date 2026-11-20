@@ -1,6 +1,6 @@
 # 02. Redis GEO — PostgreSQL과 무엇이 다른가
 
-> 2026-11 · 설계 확정, 구현 전
+> 2026-11 · 설계 확정 · 구현 완료 (로컬), 측정 전
 > 결정 문서: [D8](../decisions/D8-redis-presence-expiry.md) · 트랙 정의: [`tracks.md`](../tracks.md)
 >
 > **원래 계획에 적어둔 전제가 틀렸다.** 구현을 시작하기 전에 확인한 것이 이 글의 내용이다.
@@ -229,8 +229,30 @@ WHERE session_id = :id AND author_key = :author AND ST_DWithin(location, …, :t
 
 ---
 
+## 구현 (2026-11-20)
+
+`RedisPresenceStore.java` 하나. 쓰기·조회를 전부 Lua 로 묶었고, **시각은 Redis 의 `TIME`** 을 쓴다 —
+트랙 B 가 Postgres 의 `now()` 를 쓰는 것과 같은 이유로 시계를 저장소 한 곳에 모은다.
+
+`move-tolerance-m` 은 **넣지 않았다.** 그 우회는 위치 컬럼의 GiST 인덱스를 피하려는 것이고,
+ZSET 삽입은 움직였든 아니든 비용이 같다. 트랙 B 에만 필요한 보정이다.
+
+테스트 **14개**를 붙였다 (`@SpringBootTest(properties = "smim.presence.store=redis")`).
+`PostgresPresenceStoreTest` 와 같은 것을 묻고, 거기에 D8 에서 찾은 세 가지를 더 본다.
+
+| 테스트 | 무엇이 깨지면 실패하나 |
+|---|---|
+| `죽은_세션은_하트비트로_되살아나지_않는다` | `ZADD` 에서 `XX` 를 빼면 실패 |
+| `하트비트가_오면_다시_조회에_잡힌다` | 반대로 `XX` 가 과하게 막으면 실패 |
+| `조회에서_빠져도_아직_지워지지는_않는다` | 임계값을 하나로 합치면 실패 (D8 ②) |
+| `연결이_끊기면_세_곳에서_모두_지운다` | `author` 매핑을 안 지우면 실패 (D8 ③) |
+| `오래된_세션을_치우면_세_곳에서_모두_사라진다` | `purgeStale` 을 no-op 으로 두면 실패 (D8 ①③) |
+
+```
+./gradlew test     81개 통과 (67 → 81)
+```
+
 ## 아직 안 한 것
 
-- `RedisPresenceStore.java` 와 Lua 스크립트 (구현)
-- 두 구현에 같은 테스트를 돌리는 공통 테스트
 - 부하를 걸어 둘을 비교하는 측정 (실험 2 본편)
+- 운영 전환 — **12-04 까지 하지 않는다.** 비공개 테스트 14일이 도는 중이다
