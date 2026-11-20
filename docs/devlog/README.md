@@ -9,7 +9,7 @@
 |---|---|---|
 | 00 | [개발 환경 구축에서 막힌 것들](00-environment.md)<br><sub>arm64 PostGIS · Boot 4의 Flyway 자동 설정 · 포트 충돌</sub> | ✅ |
 | 01 | [위치 기반 검색 — PostGIS를 고른 이유](01-location-search.md)<br><sub>공간 인덱스를 타는 질의 · geography vs geometry · 반경을 고정한 판단</sub> | ✅ |
-| 02 | [Redis GEO — PostgreSQL과 무엇이 다른가](02-redis-geo.md)<br><sub>멤버별 TTL이 없다 · 기준이 둘인 만료 · 비용을 어디에 두는가</sub> | 🔄 구현 완료 · 측정 전 |
+| 02 | [Redis GEO — PostgreSQL과 무엇이 다른가](02-redis-geo.md)<br><sub>멤버별 TTL이 없다 · 기준이 둘인 만료 · 측정이 뒤집은 두 가지</sub> | ✅ |
 | 03 | WebSocket — 반경 기반 선택적 브로드캐스트<br><sub>전달 대상 선별 · 재연결과 미수신 복구</sub> | 🔜 5주차 |
 | 04 | [익명 사용자 처리](04-anonymous-user.md)<br><sub>기기 키와 해시 · 이름 없이 발화자 구분하기 · 차단을 지목하는 법</sub> | ✅ |
 | 05 | 동시성 문제<br><sub>표식 배정 경쟁 · 하트비트 갱신 부하</sub> | 🔜 |

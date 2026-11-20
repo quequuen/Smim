@@ -33,4 +33,14 @@ public final class TestProps {
 	public static PresenceProperties presence(int nearbyMin) {
 		return new PresenceProperties("postgres", Duration.ofMinutes(2), Duration.ofMinutes(10), 10, nearbyMin);
 	}
+
+	/**
+	 * 저장소와 이동 허용 오차를 바꿔 끼운다 — 두 구현을 같은 JVM 에서 비교할 때 쓴다.
+	 *
+	 * @param store 포함되는 구현을 고르는 값이 아니라, 여기서는 기록용이다 (직접 생성하므로)
+	 * @param moveToleranceM 이 안의 하트비트는 위치를 다시 쓰지 않는다 (트랙 B 전용 우회)
+	 */
+	public static PresenceProperties presence(String store, int moveToleranceM) {
+		return new PresenceProperties(store, Duration.ofMinutes(2), Duration.ofMinutes(10), moveToleranceM, 3);
+	}
 }

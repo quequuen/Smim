@@ -36,4 +36,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 벤치마크는 -Dbench=true 로만 돈다 (PresenceStoreBenchmark). 평소 테스트에는 섞이지 않는다
+	systemProperty 'bench', System.getProperty('bench') ?: 'false'
+	testLogging {
+		showStandardStreams = System.getProperty('bench') == 'true'
+	}
 }
