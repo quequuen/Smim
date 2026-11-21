@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { Text } from './Text';
 
 /**
  * 아래에서 올라오는 시트. 바깥을 누르거나 Android 뒤로가기로 닫힌다.

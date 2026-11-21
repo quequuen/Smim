@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { font } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { Text } from './Text';
 
 const SHOW_MS = 2600;
 

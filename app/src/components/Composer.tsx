@@ -1,9 +1,10 @@
 import { forwardRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { CONTENT_MAX, type Message } from '../api';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { CloseIcon, SendIcon } from './Icons';
+import { Text } from './Text';
 
 /** 이만큼 쓰면 글자 수를 보여준다. 처음부터 보이면 짧게 쓰라는 압박이 된다 */
 const COUNTER_FROM = CONTENT_MAX - 50;

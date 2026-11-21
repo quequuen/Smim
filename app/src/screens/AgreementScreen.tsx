@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TermsBody } from '../components/TermsBody';
+import { Text } from '../components/Text';
 import { TERMS_SUMMARY } from '../content/terms';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';

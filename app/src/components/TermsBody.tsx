@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { TERMS_BODY } from '../content/terms';
 import { font } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { Text } from './Text';
 
 /** 이용약관 전문. 설정과 첫 실행 동의 화면이 함께 쓴다 */
 export function TermsBody() {

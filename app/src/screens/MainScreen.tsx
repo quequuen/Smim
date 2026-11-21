@@ -11,7 +11,6 @@ import {
   SectionList,
   StatusBar,
   StyleSheet,
-  Text,
   type TextInput,
   View,
 } from 'react-native';
@@ -26,10 +25,11 @@ import {
   type ReportReason,
   type RuntimeConfig,
 } from '../api';
-import { MessageRow } from '../components/MessageRow';
 import { Composer } from '../components/Composer';
 import { MenuIcon, PlaceMarkIcon, ReplyIcon } from '../components/Icons';
+import { MessageRow } from '../components/MessageRow';
 import { MessageSheet } from '../components/MessageSheet';
+import { Text } from '../components/Text';
 import { TimeSeparator } from '../components/TimeSeparator';
 import { Toast, useToast } from '../components/Toast';
 import { describeError } from '../lib/errorMessage';

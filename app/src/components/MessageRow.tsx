@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Message } from '../api';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { Marker } from './Marker';
+import { Text } from './Text';
 
 /**
  * 내 글에는 표식을 붙이지 않고 오른쪽 정렬로만 구분한다.

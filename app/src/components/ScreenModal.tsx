@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { BackIcon, CloseIcon } from './Icons';
+import { Text } from './Text';
 
 /**
  * 메인 위로 올라오는 전체 화면. 답글 목록·설정처럼 메인으로 돌아오는 화면에 쓴다.

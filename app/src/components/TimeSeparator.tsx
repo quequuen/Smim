@@ -1,7 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { formatDate, formatRelative } from '../lib/time';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
+import { Text } from './Text';
 
 /**
  * 이 앱의 시그니처 UI.

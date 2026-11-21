@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { REPORT_REASONS, type Message, type ReportReason } from '../api';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';
 import { Sheet, SheetAction } from './Sheet';
+import { Text } from './Text';
 
 /**
  * 메시지를 길게 누르면 뜨는 메뉴. 어떤 글에 대한 메뉴인지 맨 위에 보여준다.

@@ -1,7 +1,8 @@
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import type { Reply } from '../api';
 import { Marker } from '../components/Marker';
 import { ScreenModal } from '../components/ScreenModal';
+import { Text } from '../components/Text';
 import { formatRelative, isAfter } from '../lib/time';
 import { font, spacing } from '../theme/tokens';
 import { useTheme } from '../theme/useTheme';

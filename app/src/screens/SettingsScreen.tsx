@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { api, isServerConnected, type Block } from '../api';
@@ -15,6 +14,7 @@ import { getMockScenario, MOCK_SCENARIOS, setMockScenario, type MockScenario } f
 import { ChevronIcon } from '../components/Icons';
 import { ScreenModal } from '../components/ScreenModal';
 import { TermsBody } from '../components/TermsBody';
+import { Text } from '../components/Text';
 import { PRIVACY_URL } from '../content/terms';
 import { formatDate } from '../lib/time';
 import { font, spacing } from '../theme/tokens';
