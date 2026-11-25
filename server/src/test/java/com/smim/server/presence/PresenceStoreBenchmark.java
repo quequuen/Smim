@@ -3,15 +3,19 @@ package com.smim.server.presence;
 import com.smim.server.common.GeoPoint;
 import com.smim.server.config.TestProps;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import java.util.function.IntConsumer;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -46,7 +50,8 @@ class PresenceStoreBenchmark {
 
 	private static final int MEASURE = 3_000;
 
-	private static final int ROUNDS = 3;
+	/** 라운드 수. 표본을 늘려 표준편차를 보려면 -Drounds=10 으로 올린다 */
+	private static final int ROUNDS = Integer.getInteger("rounds", 3);
 
 	private static final int READ_MEASURE = 300;
 
@@ -72,6 +77,9 @@ class PresenceStoreBenchmark {
 	private final List<String> ids = new ArrayList<>();
 
 	private final List<String> report = new ArrayList<>();
+
+	/** 라운드별 원시값. 중앙값만 남기면 그 값이 얼마나 흔들린 끝에 나온 것인지 알 수 없다 */
+	private final List<String> raw = new ArrayList<>();
 
 	/**
 	 * 우회를 **정말로** 끈 트랙 B. move-tolerance 를 0 으로 줘도 끌 수 없다 —
@@ -142,6 +150,18 @@ class PresenceStoreBenchmark {
 		for (String id : ids) {
 			a.remove(id);
 		}
+		if (!raw.isEmpty()) {
+			report.add("");
+			report.add("### 라운드별 원시값  (ops/sec, 라운드 순서대로)");
+			report.add("");
+			report.add("| 측정                       | 라운드 1 / 2 / 3               |    중앙값 | 흔들림 |");
+			report.add("|--------------------------|------------------------------|----------:|-------:|");
+			report.addAll(raw);
+			report.add("");
+			report.add("> **흔들림** = (최대 − 최소) / 최소. touch 행의 흔들림이 이 측정의 노이즈 바닥이고,");
+			report.add("> 표의 어떤 차이도 그보다 작으면 **없는 것으로 읽는다.**");
+			raw.clear();
+		}
 		if (!report.isEmpty()) {
 			System.out.println(String.join("\n", report));
 			report.clear();
@@ -172,26 +192,69 @@ class PresenceStoreBenchmark {
 		return new GeoPoint(p.lat() + meters / 111_000, p.lon());
 	}
 
-	/** 중앙값 ops/sec. 워밍업으로 JIT 를 깨운 뒤 ROUNDS 번 재고 가운데 값을 쓴다 */
-	private static double opsPerSec(IntConsumer op, int measure) {
+	/**
+	 * 한 측정의 결과. <b>중앙값만 들고 다니지 않는다</b> — 나중에 규모를 키워 다시 재고 이것과
+	 * 견주려면 그때의 흔들림 폭까지 있어야 비교가 성립한다 (개발일지 02 "재현").
+	 */
+	private record Rates(double[] rounds, double median) {
+
+		static Rates of(double[] rounds) {
+			double[] sorted = rounds.clone();
+			Arrays.sort(sorted);
+			return new Rates(rounds, sorted[sorted.length / 2]);
+		}
+
+		/** "1,937 / 2,104 / 2,088" — <b>라운드 순서를 지킨다.</b> 뒷 라운드가 보통 빠르다(JIT) */
+		String roundsText() {
+			return Arrays.stream(rounds)
+				.mapToObj(r -> String.format(Locale.ROOT, "%,.0f", r))
+				.collect(Collectors.joining(" / "));
+		}
+
+		/** (최대 − 최소) / 최소. 노이즈 바닥과 바로 견줄 수 있게 % 로 낸다 */
+		double spreadPct() {
+			double min = Arrays.stream(rounds).min().orElse(0);
+			double max = Arrays.stream(rounds).max().orElse(0);
+			return min == 0 ? 0 : (max - min) / min * 100;
+		}
+	}
+
+	/** 워밍업으로 JIT 를 깨운 뒤 ROUNDS 번 잰다. 원시값을 그대로 담아 돌려준다 */
+	private static Rates opsPerSec(IntConsumer op, int measure) {
 		for (int i = 0; i < WARMUP; i++) {
 			op.accept(i);
 		}
-		double[] rates = new double[ROUNDS];
+		double[] rounds = new double[ROUNDS];
 		for (int r = 0; r < ROUNDS; r++) {
 			long t0 = System.nanoTime();
 			for (int i = 0; i < measure; i++) {
 				op.accept(i);
 			}
-			rates[r] = measure / ((System.nanoTime() - t0) / 1e9);
+			rounds[r] = measure / ((System.nanoTime() - t0) / 1e9);
 		}
-		java.util.Arrays.sort(rates);
-		return rates[ROUNDS / 2];
+		return Rates.of(rounds);
 	}
 
-	private void row(String label, double bTol, double bStr, double aRate) {
-		report.add(String.format(Locale.ROOT, "| %-14s | %,10.0f | %,10.0f | %,10.0f | %5.2f× |", label, bTol, bStr,
-				aRate, aRate / bTol));
+	/** 쓰기 표 — B 가 둘이다 (우회 켬 / 끔) */
+	private void row(String label, Rates bTol, Rates bStr, Rates aRate) {
+		report.add(String.format(Locale.ROOT, "| %-14s | %,10.0f | %,10.0f | %,10.0f | %5.2f× |", label,
+				bTol.median(), bStr.median(), aRate.median(), aRate.median() / bTol.median()));
+		rawRow(label + " · B 우회 켬", bTol);
+		rawRow(label + " · B 우회 끔", bStr);
+		rawRow(label + " · A Redis", aRate);
+	}
+
+	/** 읽기 표 — B 가 하나뿐이다. move-tolerance 우회는 쓰기에만 걸린다 */
+	private void row(String label, Rates b, Rates aRate) {
+		report.add(String.format(Locale.ROOT, "| %-14s | %,10.0f | %10s | %,10.0f | %5.2f× |", label, b.median(), "—",
+				aRate.median(), aRate.median() / b.median()));
+		rawRow(label + " · B Postgres", b);
+		rawRow(label + " · A Redis", aRate);
+	}
+
+	private void rawRow(String label, Rates r) {
+		raw.add(String.format(Locale.ROOT, "| %-26s | %-30s | %,10.0f | %5.1f%% |", label, r.roundsText(), r.median(),
+				r.spreadPct()));
 	}
 
 	private void head(String title, String unit) {
@@ -199,12 +262,37 @@ class PresenceStoreBenchmark {
 	}
 
 	private void head(String title, String unit, boolean twoB) {
+		environment();
 		report.add("");
 		report.add("### " + title + "  (" + unit + ", 높을수록 좋다)");
 		report.add("");
 		report.add(twoB ? "| 시나리오         | B 우회 켬  | B 우회 끔  | A · Redis  |  A/B 켬 |"
-				: "| 시나리오         | B · Postgres | (동일)    | A · Redis  |   A/B |");
+				: "| 시나리오         | B · Postgres | —          | A · Redis  |   A/B |");
 		report.add("|----------------|-----------:|-----------:|-----------:|--------:|");
+	}
+
+	/**
+	 * 측정 환경을 <b>결과와 같은 곳에</b> 남긴다. 표만 적어두면 반년 뒤 1만·10만으로 다시 재서
+	 * 이것과 견줄 때 "그때 환경이 같았나" 를 증명할 수 없다 (개발일지 02 "재현").
+	 */
+	private void environment() {
+		Runtime rt = Runtime.getRuntime();
+		report.add("```");
+		report.add("호스트   " + System.getProperty("os.name") + " " + System.getProperty("os.version") + " · "
+				+ System.getProperty("os.arch") + " · " + rt.availableProcessors() + " core");
+		report.add("JVM      " + System.getProperty("java.vm.name") + " " + System.getProperty("java.version")
+				+ " · heap max " + rt.maxMemory() / (1024 * 1024) + "MB");
+		report.add("Postgres " + jdbc.queryForObject("SELECT version()", String.class));
+		report.add("PostGIS  " + jdbc.queryForObject("SELECT postgis_version()", String.class));
+		report.add("Redis    " + redisVersion());
+		report.add("규모     세션 " + SESSIONS + " · 사람 " + SESSIONS / 2 + " · 워밍업 " + WARMUP + " · 측정 " + MEASURE
+				+ "회 × " + ROUNDS + "라운드 · 단일 스레드");
+		report.add("```");
+	}
+
+	private String redisVersion() {
+		Properties info = redis.execute((RedisCallback<Properties>) c -> c.serverCommands().info("server"));
+		return info == null ? "?" : info.getProperty("redis_version", "?");
 	}
 
 	@Test
@@ -215,15 +303,15 @@ class PresenceStoreBenchmark {
 		seed(a);
 
 		for (double meters : new double[] { 0, 5, 50 }) {
-			double bTol = opsPerSec(i -> {
+			Rates bTol = opsPerSec(i -> {
 				int s = i % SESSIONS;
 				bTolerant.upsert(ids.get(s), author(s), moved(s, meters));
 			}, MEASURE);
-			double bStr = opsPerSec(i -> {
+			Rates bStr = opsPerSec(i -> {
 				int s = i % SESSIONS;
 				bStrict.upsert(ids.get(s), author(s), moved(s, meters));
 			}, MEASURE);
-			double aRate = opsPerSec(i -> {
+			Rates aRate = opsPerSec(i -> {
 				int s = i % SESSIONS;
 				a.upsert(ids.get(s), author(s), moved(s, meters));
 			}, MEASURE);
@@ -243,9 +331,9 @@ class PresenceStoreBenchmark {
 		seed(bTolerant);
 		seed(a);
 
-		double bTol = opsPerSec(i -> bTolerant.touch(ids.get(i % SESSIONS)), MEASURE);
-		double bStr = opsPerSec(i -> bStrict.touch(ids.get(i % SESSIONS)), MEASURE);  // 같은 SQL — 검산용
-		double aRate = opsPerSec(i -> a.touch(ids.get(i % SESSIONS)), MEASURE);
+		Rates bTol = opsPerSec(i -> bTolerant.touch(ids.get(i % SESSIONS)), MEASURE);
+		Rates bStr = opsPerSec(i -> bStrict.touch(ids.get(i % SESSIONS)), MEASURE);  // 같은 SQL — 검산용
+		Rates aRate = opsPerSec(i -> a.touch(ids.get(i % SESSIONS)), MEASURE);
 		row("touch", bTol, bStr, aRate);
 
 		report.add("");
@@ -261,9 +349,9 @@ class PresenceStoreBenchmark {
 		seed(a);
 
 		for (int radius : new int[] { 100, 300, 500 }) {
-			double bTol = opsPerSec(i -> bTolerant.findSessionsWithin(CENTER, radius), READ_MEASURE);
-			double aRate = opsPerSec(i -> a.findSessionsWithin(CENTER, radius), READ_MEASURE);
-			row("반경 " + radius + "m", bTol, bTol, aRate);
+			Rates bTol = opsPerSec(i -> bTolerant.findSessionsWithin(CENTER, radius), READ_MEASURE);
+			Rates aRate = opsPerSec(i -> a.findSessionsWithin(CENTER, radius), READ_MEASURE);
+			row("반경 " + radius + "m", bTol, aRate);
 		}
 
 		report.add("");
@@ -279,9 +367,9 @@ class PresenceStoreBenchmark {
 		seed(a);
 
 		for (int radius : new int[] { 100, 300, 500 }) {
-			double bTol = opsPerSec(i -> bTolerant.countAuthorsWithin(CENTER, radius), READ_MEASURE);
-			double aRate = opsPerSec(i -> a.countAuthorsWithin(CENTER, radius), READ_MEASURE);
-			row("반경 " + radius + "m", bTol, bTol, aRate);
+			Rates bTol = opsPerSec(i -> bTolerant.countAuthorsWithin(CENTER, radius), READ_MEASURE);
+			Rates aRate = opsPerSec(i -> a.countAuthorsWithin(CENTER, radius), READ_MEASURE);
+			row("반경 " + radius + "m", bTol, aRate);
 		}
 
 		report.add("");

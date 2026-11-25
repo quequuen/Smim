@@ -38,6 +38,8 @@ tasks.named('test') {
 	useJUnitPlatform()
 	// 벤치마크는 -Dbench=true 로만 돈다 (PresenceStoreBenchmark). 평소 테스트에는 섞이지 않는다
 	systemProperty 'bench', System.getProperty('bench') ?: 'false'
+	// 표본을 늘려 표준편차를 보려면 -Drounds=10 (기본 3)
+	systemProperty 'rounds', System.getProperty('rounds') ?: '3'
 	testLogging {
 		showStandardStreams = System.getProperty('bench') == 'true'
 	}
