@@ -39,6 +39,19 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      # services 로 띄우지 못한다 — requirepass 를 주려면 command 를 바꿔야 하는데
+      # services 블록에는 command 가 없다. docker-compose.yml 과 같은 모양으로 맞춘다
+      - name: Redis 띄우기
+        run: |
+          docker run -d --name smim-redis-ci -p 6379:6379 redis:7.4-alpine \
+            redis-server --requirepass ci --save '' --appendonly no
+          for _ in $(seq 1 20); do
+            docker exec smim-redis-ci redis-cli -a ci --no-auth-warning ping 2>/dev/null \
+              | grep -q PONG && exit 0
+            sleep 1
+          done
+          echo "Redis 가 뜨지 않았다"; exit 1
+
       - name: 테스트와 jar 빌드
         working-directory: server
         env:
@@ -47,7 +60,9 @@ jobs:
           POSTGRES_DB: smim
           POSTGRES_USER: smim
           POSTGRES_PASSWORD: ci
-          # 트랙 B 라 Redis 를 쓰지 않지만 RedisProperties 바인딩에 값이 필요하다
+          # RedisPresenceStoreTest 14개가 실제 Redis 에 붙는다 (트랙 A · D8)
+          REDIS_HOST: localhost
+          REDIS_PORT: '6379'
           REDIS_PASSWORD: ci
         run: ./gradlew test bootJar --no-daemon
 
