@@ -16,3 +16,10 @@ Thumbs.db
 
 # macOS 폴더 아이콘 찌꺼기
 Icon
+
+# ── 보고서·발표용 원본 ──────────────────
+# 저장소가 공개다. 화면 녹화에는 실제 위치와 메시지가 찍혀 있을 수 있고 용량도 크다.
+# 다이어그램 png(architecture·concept·dataflow·problem)는 문서가 참조하므로 그대로 둔다
+docs/img/*.mp4
+docs/img/*.mov
+docs/img/logo_template.png
