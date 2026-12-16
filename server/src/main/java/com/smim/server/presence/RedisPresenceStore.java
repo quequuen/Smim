@@ -105,6 +105,16 @@ public class RedisPresenceStore implements PresenceStore {
 			return n
 			""", Long.class);
 
+	/** 같은 필터에서 이 사람의 세션이 하나라도 있으면 1 */
+	private static final RedisScript<Long> HAS_AUTHOR = new DefaultRedisScript<>(ALIVE_IN_RADIUS + """
+			for i = 1, #alive do
+			  if redis.call('HGET', KEYS[3], alive[i]) == ARGV[5] then
+			    return 1
+			  end
+			end
+			return 0
+			""", Long.class);
+
 	/**
 	 * 살아 있음만 알린다. <b>XX 가 핵심</b> — 없으면 ZADD 가 새로 만들어, 이미 지워진 세션이
 	 * 하트비트 한 번에 되살아난다. 트랙 B 의 {@code UPDATE ... WHERE session_id = :id} 와 같다.
@@ -174,6 +184,13 @@ public class RedisPresenceStore implements PresenceStore {
 		Long n = redis.execute(COUNT_AUTHORS, KEYS, num(center.lon()), num(center.lat()),
 				Long.toString(props.staleAfter().toMillis()), Integer.toString(radiusM));
 		return n == null ? 0 : n.intValue();
+	}
+
+	@Override
+	public boolean isAuthorWithin(String authorKey, GeoPoint center, int radiusM) {
+		Long n = redis.execute(HAS_AUTHOR, KEYS, num(center.lon()), num(center.lat()),
+				Long.toString(props.staleAfter().toMillis()), Integer.toString(radiusM), authorKey);
+		return n != null && n == 1;
 	}
 
 	@Override

@@ -162,6 +162,13 @@ class LiveDeliveryTest {
 		return http.send(req.build(), HttpResponse.BodyHandlers.ofString());
 	}
 
+	/** 신고 · 차단은 글 근처에 있는 기기만 할 수 있다. 실시간 연결과는 다른 세션이라 전달에는 영향이 없다 */
+	private void stand(String deviceKey) throws Exception {
+		assertThat(call(deviceKey, "POST", "/presence", """
+				{ "lat": %s, "lon": %s, "sessionId": "live-stand" }
+				""".formatted(LAT, LON)).statusCode()).isEqualTo(200);
+	}
+
 	private long write(String deviceKey, String content, Long replyToId) throws Exception {
 		HttpResponse<String> res = call(deviceKey, "POST", "/messages", """
 				{ "content": "%s", "lat": %s, "lon": %s, "replyToId": %s }
@@ -211,6 +218,7 @@ class LiveDeliveryTest {
 		String writer = keyIn("C");
 		String blocker = keyIn("C");
 		long earlier = write(writer, "예전 글", null);
+		stand(blocker);
 		assertThat(call(blocker, "POST", "/blocks", "{ \"messageId\": %d }".formatted(earlier)).statusCode())
 			.isEqualTo(204);
 
@@ -227,6 +235,7 @@ class LiveDeliveryTest {
 	void 인용한_원글을_신고한_사람에게는_인용_내용을_비워서_보낸다() throws Exception {
 		long original = write(keyIn("C"), "문제 글", null);
 		String reporter = keyIn("C");
+		stand(reporter);
 		assertThat(call(reporter, "POST", "/messages/" + original + "/report", "{ \"reason\": \"abuse\" }")
 			.statusCode()).isEqualTo(204);
 

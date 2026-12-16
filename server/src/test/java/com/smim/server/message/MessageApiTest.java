@@ -74,9 +74,18 @@ class MessageApiTest {
 		jdbc.update("UPDATE message SET reply_to_id = NULL WHERE " + area);
 		jdbc.update("DELETE FROM message WHERE " + area);
 		jdbc.update("DELETE FROM banned_area WHERE reason = 'test'");
+		jdbc.update("DELETE FROM active_session WHERE session_id LIKE 'test-msg-%'");
 	}
 
 	// ── 도우미 ─────────────────────────────────────────────
+
+	/** 앱의 하트비트처럼 위치를 등록한다. 신고 · 차단은 글 근처에 있는 기기만 할 수 있다 */
+	private void stand(String who, double northM) throws Exception {
+		json(who, post("/presence"), """
+				{ "lat": %s, "lon": %s, "sessionId": "test-msg-%s" }
+				""".formatted(LAT + northM / 111_000, LON, DeviceKeys.toAuthorKey(who).substring(0, 8)))
+			.andExpect(status().isOk());
+	}
 
 	private ResultActions write(String who, String content, double northM, Long replyToId) throws Exception {
 		String body = """
@@ -257,6 +266,7 @@ class MessageApiTest {
 
 	@Test
 	void 신고하면_나에게서만_사라지고_중복_신고는_409() throws Exception {
+		stand(B, 0);
 		long id = writeId(A, "문제 글");
 
 		json(B, post("/messages/" + id + "/report"), "{ \"reason\": \"abuse\" }").andExpect(status().isNoContent());
@@ -272,6 +282,7 @@ class MessageApiTest {
 
 	@Test
 	void 차단하면_그_작성자의_글이_모두_사라지고_해제하면_돌아온다() throws Exception {
+		stand(A, 0);
 		long target = writeId(B, "차단할 글");
 		writeId(B, "같은 사람 다른 글");
 		writeId(C, "다른 사람");
@@ -299,6 +310,7 @@ class MessageApiTest {
 
 	@Test
 	void 차단할_때_지목한_글이_지워지면_목록에서_내용이_비워진다() throws Exception {
+		stand(A, 0);
 		long target = writeId(B, "곧 지울 글");
 		json(A, post("/blocks"), "{ \"messageId\": %d }".formatted(target));
 		mvc.perform(delete("/messages/" + target).header(DeviceKeys.HEADER, B));
@@ -309,12 +321,14 @@ class MessageApiTest {
 
 	@Test
 	void 나를_차단할_수는_없다() throws Exception {
+		stand(A, 0);
 		long mine = writeId(A, "내 글");
 		json(A, post("/blocks"), "{ \"messageId\": %d }".formatted(mine)).andExpect(status().isBadRequest());
 	}
 
 	@Test
 	void 차단한_작성자가_인용된_글은_인용_내용이_비워진다() throws Exception {
+		stand(A, 0);
 		long original = writeId(B, "차단될 사람의 원글");
 		writeId(C, "그걸 인용", original);
 		json(A, post("/blocks"), "{ \"messageId\": %d }".formatted(original));
@@ -327,6 +341,7 @@ class MessageApiTest {
 
 	@Test
 	void 내_글에_달린_남의_답글만_최신순으로() throws Exception {
+		stand(A, 0);
 		long mine = writeId(A, "1년 전 사람들 아직 여기 오나");
 		writeId(B, "저 왔어요", mine);
 		writeId(A, "내가 단 답글", mine);
@@ -342,5 +357,48 @@ class MessageApiTest {
 			.andExpect(jsonPath("$.replies[0].marker").isNumber());
 
 		mvc.perform(get("/replies").header(DeviceKeys.HEADER, B)).andExpect(jsonPath("$.replies", hasSize(0)));
+	}
+
+	// ── 글 번호만으로는 닿을 수 없다 ────────────────────────
+
+	/** 번호는 순서대로라 1 부터 훑을 수 있다. 차단 목록이 본문을 돌려주므로 그 자리에 있었는지 봐야 한다 */
+	@Test
+	void 그_자리에_없으면_차단으로_글_내용을_읽을_수_없다() throws Exception {
+		long id = writeId(A, "여기서만 보이는 글");
+
+		json(B, post("/blocks"), "{ \"messageId\": %d }".formatted(id)).andExpect(status().isNotFound());
+		stand(B, 5000);
+		json(B, post("/blocks"), "{ \"messageId\": %d }".formatted(id)).andExpect(status().isNotFound());
+
+		mvc.perform(get("/blocks").header(DeviceKeys.HEADER, B)).andExpect(jsonPath("$.blocks", hasSize(0)));
+	}
+
+	@Test
+	void 그_자리에_없으면_신고할_수_없다() throws Exception {
+		long id = writeId(A, "멀쩡한 글");
+
+		json(B, post("/messages/" + id + "/report"), "{ \"reason\": \"abuse\" }").andExpect(status().isNotFound());
+		stand(B, 5000);
+		json(B, post("/messages/" + id + "/report"), "{ \"reason\": \"abuse\" }").andExpect(status().isNotFound());
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM report WHERE message_id = ?", Integer.class, id)).isZero();
+	}
+
+	@Test
+	void 멀리서_답글을_달아_원글을_읽을_수_없다() throws Exception {
+		long id = writeId(A, "여기서만 보이는 글");
+
+		write(B, "멀리서", 5000, id).andExpect(status().isNotFound());
+	}
+
+	/** 앱은 조회 반경을 벗어나도 유지 반경(최대 750m)까지 글을 화면에 남긴다 — 보이는 글에는 반응할 수 있어야 한다 */
+	@Test
+	void 유지_반경_안이면_답글_신고_차단을_할_수_있다() throws Exception {
+		long id = writeId(A, "조금 멀어진 글");
+		stand(B, 700);
+
+		write(B, "걸어가며 답글", 700, id).andExpect(status().isCreated());
+		json(B, post("/blocks"), "{ \"messageId\": %d }".formatted(id)).andExpect(status().isNoContent());
+		json(B, post("/messages/" + id + "/report"), "{ \"reason\": \"abuse\" }").andExpect(status().isNoContent());
 	}
 }

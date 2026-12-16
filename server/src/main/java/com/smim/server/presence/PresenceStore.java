@@ -33,6 +33,9 @@ public interface PresenceStore {
 	 */
 	int countAuthorsWithin(GeoPoint center, int radiusM);
 
+	/** 이 사람이 지금 반경 안에 있나. findSessionsWithin 과 같은 조건 — 유령 세션은 없는 것으로 본다 */
+	boolean isAuthorWithin(String authorKey, GeoPoint center, int radiusM);
+
 	void remove(String sessionId);
 
 	/** @return 지운 세션 수 */

@@ -120,6 +120,11 @@ class PresenceStoreBenchmark {
 		}
 
 		@Override
+		public boolean isAuthorWithin(String authorKey, GeoPoint center, int radiusM) {
+			throw new UnsupportedOperationException("쓰기 비교 전용");
+		}
+
+		@Override
 		public void remove(String sessionId) {
 			throw new UnsupportedOperationException("쓰기 비교 전용");
 		}

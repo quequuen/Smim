@@ -96,6 +96,22 @@ public class PostgresPresenceStore implements PresenceStore {
 		return count == null ? 0 : count;
 	}
 
+	@Override
+	public boolean isAuthorWithin(String authorKey, GeoPoint center, int radiusM) {
+		return Boolean.TRUE.equals(jdbc.queryForObject("""
+				SELECT EXISTS (SELECT 1 FROM active_session
+				WHERE author_key = :author
+				  AND ST_DWithin(location, %s, :radius)
+				  AND updated_at > now() - make_interval(secs => :staleSec))
+				""".formatted(POINT),
+				new MapSqlParameterSource().addValue("author", authorKey)
+					.addValue("lat", center.lat())
+					.addValue("lon", center.lon())
+					.addValue("radius", radiusM)
+					.addValue("staleSec", props.staleAfter().toSeconds()),
+				Boolean.class));
+	}
+
 	/** 만료 처리 ① — WebSocket 연결 종료 시 (#12) */
 	@Override
 	public void remove(String sessionId) {
