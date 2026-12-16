@@ -316,7 +316,7 @@ destination: /user/queue/messages
 | `NOT_FOUND` | 404 | 없는 글 · 지운 글 · 멀리 있는 글 · 남의 차단 항목 (구분하지 않는다) |
 | `BANNED_AREA` | 403 | 금지 구역 |
 | `ALREADY_REPORTED` | 409 | 중복 신고 |
-| `RATE_LIMITED` | 429 | 도배 방지 — `smim.moderation.rate-window` 안에서 `rate-max` 를 넘겼다 |
+| `RATE_LIMITED` | 429 | 도배 방지 — `smim.moderation.rate-window` 안에서 `rate-max` 를 넘겼다. **IP 별 제한**(`nginx/smim.conf`)에 걸려도 같은 코드다 — 신고는 잇달아 4건, 그 뒤 1분에 1건 |
 | `NOT_ADMIN` | 401 | `/admin/**` · 토큰 없음/불일치. 토큰 미설정 시에도 같다 |
 
 ---
