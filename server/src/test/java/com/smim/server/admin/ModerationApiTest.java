@@ -87,6 +87,7 @@ class ModerationApiTest {
 		jdbc.update("DELETE FROM user_block WHERE message_id IN (" + ids + ")");
 		jdbc.update("UPDATE message SET reply_to_id = NULL WHERE " + area);
 		jdbc.update("DELETE FROM message WHERE " + area);
+		jdbc.update("DELETE FROM active_session WHERE session_id LIKE 'test-mod-%'");
 		// 자동 등록된 것까지 함께 지운다 — 남으면 다음 테스트의 글쓰기가 403 이 된다
 		jdbc.update("DELETE FROM banned_area WHERE reason = ? OR (source = 'auto' AND "
 				+ "ST_DWithin(center, ST_MakePoint(%s, %s)::geography, 50000))".formatted(LON, LAT), REASON);
@@ -115,7 +116,14 @@ class ModerationApiTest {
 		return ((Number) JsonPath.read(res, "$.id")).longValue();
 	}
 
+	/** 신고는 글 근처에 있는 기기만 할 수 있다 — 앱의 하트비트처럼 위치부터 등록한다 */
 	private ResultActions report(String who, long id) throws Exception {
+		mvc.perform(post("/presence").header(DeviceKeys.HEADER, who)
+			.contentType(MediaType.APPLICATION_JSON)
+			.content("""
+					{ "lat": %s, "lon": %s, "sessionId": "test-mod-%s" }
+					""".formatted(LAT, LON, DeviceKeys.toAuthorKey(who).substring(0, 8))))
+			.andExpect(status().isOk());
 		return mvc.perform(post("/messages/{id}/report", id).header(DeviceKeys.HEADER, who)
 			.contentType(MediaType.APPLICATION_JSON)
 			.content("{\"reason\":\"abuse\"}"));

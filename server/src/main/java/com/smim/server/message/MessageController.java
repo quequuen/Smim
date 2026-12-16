@@ -21,8 +21,11 @@ public class MessageController {
 
 	private final MessageService service;
 
-	public MessageController(MessageService service) {
+	private final NearbyGuard nearby;
+
+	public MessageController(MessageService service, NearbyGuard nearby) {
 		this.service = service;
+		this.nearby = nearby;
 	}
 
 	@GetMapping("/messages")
@@ -49,7 +52,9 @@ public class MessageController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void report(@RequestHeader(name = DeviceKeys.HEADER, required = false) String deviceKey,
 			@PathVariable long id, @Valid @RequestBody ReportRequest req) {
-		service.report(DeviceKeys.toAuthorKey(deviceKey), id, req.reason());
+		String me = DeviceKeys.toAuthorKey(deviceKey);
+		nearby.requireNear(me, id);
+		service.report(me, id, req.reason());
 	}
 
 	@GetMapping("/replies")

@@ -74,7 +74,8 @@ public class MessageService {
 			throw new ApiException(ErrorCode.BANNED_AREA);
 		}
 		QuotedMessage quote = req.replyToId() == null ? null
-				: repo.findQuotable(me, req.replyToId()).orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
+				: repo.findQuotable(me, req.replyToId(), at, props.experiment().maxKeepRadiusM())
+					.orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND));
 
 		int marker = assignMarker(me, repo.recentMarkers(at, props.marker().areaM(), props.marker().windowHour()));
 		Created c = repo.insert(me, req.content(), at, marker, req.replyToId());

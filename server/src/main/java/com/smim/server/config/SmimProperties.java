@@ -25,6 +25,14 @@ public record SmimProperties(@NotNull @Valid Experiment experiment, @NotNull @Va
 		}
 
 		/**
+		 * 글 하나에 답글 · 신고 · 차단을 할 수 있는 거리. 앱은 조회 반경을 벗어난 글도 유지 반경까지 화면에 남기므로
+		 * (location-policy.md 1-3) 그 안에서는 되어야 한다. 그룹별로 나누지 않는다 — 하트비트 사이에 걸은 거리도 품어야 한다
+		 */
+		public int maxKeepRadiusM() {
+			return groups.stream().mapToInt(Group::keepRadiusM).max().orElseThrow();
+		}
+
+		/**
 		 * hash(author_key) % 그룹 수 (location-policy.md 4장). author_key 가 이미 SHA-256 이므로 다시 해시하지 않고
 		 * 앞 32비트를 쓴다. 언어 · JVM 에 무관하게 같은 값이 나와야 로그 분석 쪽에서도 그룹을 재현할 수 있다.
 		 */

@@ -101,10 +101,15 @@ public class MessageRepository {
 				""", new MapSqlParameterSource().addValue("id", messageId).addValue("viewers", viewers), String.class));
 	}
 
-	/** 답글을 달 수 있는 글 — 이 사용자에게 보이는 글만 */
-	public Optional<QuotedMessage> findQuotable(String me, long id) {
-		return jdbc.query("SELECT m.id, m.content, m.created_at FROM message m WHERE m.id = :id AND "
-				+ visibleTo("m"), new MapSqlParameterSource().addValue("me", me).addValue("id", id),
+	/**
+	 * 답글을 달 수 있는 글 — 이 사용자에게 보이고, 쓰는 자리에서 가까운 글만.
+	 * 응답에 원글 내용이 실리므로 거리를 보지 않으면 번호만 바꿔 가며 모든 글을 읽을 수 있다
+	 */
+	public Optional<QuotedMessage> findQuotable(String me, long id, GeoPoint at, int radiusM) {
+		return jdbc.query("""
+				SELECT m.id, m.content, m.created_at FROM message m
+				WHERE m.id = :id AND ST_DWithin(m.location, %s, :radius) AND %s
+				""".formatted(POINT, visibleTo("m")), params(me, at).addValue("id", id).addValue("radius", radiusM),
 				(rs, i) -> new QuotedMessage(rs.getLong("id"), rs.getString("content"), instant(rs, "created_at")))
 			.stream()
 			.findFirst();
@@ -234,7 +239,7 @@ public class MessageRepository {
 				new MapSqlParameterSource("id", id)) > 0;
 	}
 
-	/** 자동 구역 차단 판단에 쓸 좌표. 지운 글은 세지 않으므로 여기서도 뺀다 */
+	/** 자동 구역 차단 판단과 NearbyGuard 에 쓸 좌표. 밖으로 내보내지 않는다. 지운 글은 세지 않으므로 여기서도 뺀다 */
 	public Optional<GeoPoint> locationOf(long id) {
 		return jdbc
 			.query("""

@@ -1,6 +1,7 @@
 package com.smim.server.block;
 
 import com.smim.server.common.DeviceKeys;
+import com.smim.server.message.NearbyGuard;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
@@ -19,15 +20,20 @@ public class BlockController {
 
 	private final BlockService service;
 
-	public BlockController(BlockService service) {
+	private final NearbyGuard nearby;
+
+	public BlockController(BlockService service, NearbyGuard nearby) {
 		this.service = service;
+		this.nearby = nearby;
 	}
 
 	@PostMapping("/blocks")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void block(@RequestHeader(name = DeviceKeys.HEADER, required = false) String deviceKey,
 			@Valid @RequestBody BlockRequest req) {
-		service.block(DeviceKeys.toAuthorKey(deviceKey), req.messageId());
+		String me = DeviceKeys.toAuthorKey(deviceKey);
+		nearby.requireNear(me, req.messageId());
+		service.block(me, req.messageId());
 	}
 
 	@GetMapping("/blocks")

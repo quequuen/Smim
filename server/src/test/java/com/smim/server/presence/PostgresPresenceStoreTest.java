@@ -160,4 +160,17 @@ class PostgresPresenceStoreTest {
 	void 아무도_없으면_0() {
 		assertThat(store.countAuthorsWithin(north(50_000), 300)).isZero();
 	}
+
+	/** 신고 · 차단이 이것으로 "그 자리에 있나" 를 본다 (NearbyGuard) */
+	@Test
+	void 그_사람이_반경_안에_살아_있을_때만_있다고_한다() {
+		store.upsert("test-me", ME, north(100));
+		store.upsert("test-other", OTHER, north(400));
+
+		assertThat(store.isAuthorWithin(ME, HERE, 300)).isTrue();
+		assertThat(store.isAuthorWithin(OTHER, HERE, 300)).isFalse();
+
+		age("test-me", Duration.ofMinutes(3)); // stale-after 2m 초과
+		assertThat(store.isAuthorWithin(ME, HERE, 300)).isFalse();
+	}
 }
